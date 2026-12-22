@@ -11,11 +11,15 @@ class TuileTache extends StatelessWidget {
     required this.aujourdhui,
     required this.onCocher,
     required this.onOuvrir,
+    this.enCours = false,
   });
 
   final Tache tache;
 
   final DateTime aujourdhui;
+
+  /// Vrai pendant une opération sur la tâche : la case est désactivée.
+  final bool enCours;
 
   final VoidCallback onCocher;
   final VoidCallback onOuvrir;
@@ -33,7 +37,10 @@ class TuileTache extends StatelessWidget {
         horizontal: Espacement.s,
         vertical: 4,
       ),
-      leading: Checkbox(value: tache.faite, onChanged: (_) => onCocher()),
+      leading: Checkbox(
+        value: tache.faite,
+        onChanged: enCours ? null : (_) => onCocher(),
+      ),
       title: Text(
         tache.titre,
         maxLines: 1,

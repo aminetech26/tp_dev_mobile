@@ -1,8 +1,8 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../donnees/exemples.dart';
+import '../donnees/erreurs_taches.dart';
+import '../etat/taches_vm.dart';
 import '../modele/taches.dart';
 import '../theme/theme_carbon.dart';
 import '../widgets/contenu_centre.dart';
@@ -10,198 +10,152 @@ import '../widgets/statistique.dart';
 import '../widgets/tuile_tache.dart';
 import 'ecran_detail.dart';
 import 'ecran_formulaire.dart';
+import 'messages.dart';
 
-enum Filtre {
-  toutes('Toutes', 'Aucune tâche'),
-  aFaire('À faire', 'Aucune tâche à faire'),
-  faites('Faites', 'Aucune tâche faite');
-
-  const Filtre(this.libelle, this.messageVide);
-
-  final String libelle;
-  final String messageVide;
-}
-
-class EcranListe extends StatefulWidget {
+class EcranListe extends StatelessWidget {
   const EcranListe({super.key});
 
-  @override
-  State<EcranListe> createState() => _EcranListeState();
-}
-
-class _EcranListeState extends State<EcranListe> {
-  final List<Tache> _taches = [];
-  Filtre _filtre = Filtre.toutes;
-  int _prochainNumero = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    final documents = jsonDecode(tachesExempleJson) as List<dynamic>;
-    for (final document in documents) {
-      _taches.add(tacheDepuisJson(document as Map<String, Object?>));
+  Future<void> _cocher(BuildContext context, Tache tache) async {
+    final messager = ScaffoldMessenger.of(context);
+    final erreur = await context.read<TachesVM>().cocher(tache);
+    if (erreur != null) {
+      afficherErreur(messager, erreur);
     }
-    _prochainNumero = _taches.length + 1;
   }
 
-  String _nouvelIdentifiant() {
-    var id = 't$_prochainNumero';
-    _prochainNumero++;
-    while (_taches.any((tache) => tache.id == id)) {
-      id = 't$_prochainNumero';
-      _prochainNumero++;
-    }
-    return id;
-  }
-
-  void _remplacer(Tache nouvelle) {
-    setState(() {
-      final index = _taches.indexWhere((tache) => tache.id == nouvelle.id);
-      if (index != -1) {
-        _taches[index] = nouvelle;
-      }
-    });
-  }
-
-  void _cocher(Tache tache) {
-    _remplacer(tache.copyWith(faite: !tache.faite));
-  }
-
-  Future<void> _ouvrirDetail(Tache tache) async {
-    final resultat = await Navigator.push<Tache>(
+  void _ouvrirDetail(BuildContext context, Tache tache) {
+    Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (context) =>
-            EcranDetail(tache: tache, aujourdhui: DateTime.now()),
+            EcranDetail(id: tache.id, aujourdhui: DateTime.now()),
       ),
     );
-    if (!mounted || resultat == null) {
-      return;
-    }
-    _remplacer(resultat);
   }
 
-  Future<void> _ouvrirFormulaire() async {
-    final id = _nouvelIdentifiant();
-    final nouvelle = await Navigator.push<Tache>(
+  void _ouvrirFormulaire(BuildContext context) {
+    Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (context) => EcranFormulaire(id: id)),
+      MaterialPageRoute(builder: (context) => const EcranFormulaire()),
     );
-    if (!mounted || nouvelle == null) {
-      return;
-    }
-    setState(() {
-      _taches.add(nouvelle);
-    });
-  }
-
-  void _supprimer(Tache tache) {
-    final index = _taches.indexWhere((t) => t.id == tache.id);
-    setState(() {
-      _taches.removeAt(index);
-    });
-    final messager = ScaffoldMessenger.of(context);
-    messager.hideCurrentSnackBar();
-    messager.showSnackBar(
-      SnackBar(
-        content: Text('« ${tache.titre} » supprimée'),
-        action: SnackBarAction(
-          label: 'Annuler',
-          onPressed: () {
-            if (!mounted) {
-              return;
-            }
-            setState(() {
-              _taches.insert(index.clamp(0, _taches.length), tache);
-            });
-          },
-        ),
-      ),
-    );
-  }
-
-  List<Tache> _tachesVisibles() {
-    return switch (_filtre) {
-      Filtre.toutes => _taches,
-      Filtre.aFaire => aFaire(_taches),
-      Filtre.faites => _taches.where((tache) => tache.faite).toList(),
-    };
   }
 
   @override
   Widget build(BuildContext context) {
-    final resume = bilan(_taches);
-    final nombreAFaire = resume.total - resume.faites;
-    final visibles = _tachesVisibles();
-    final aujourdhui = DateTime.now();
-    final nombreEnRetard = _taches
-        .where((tache) => estEnRetard(tache, aujourdhui: aujourdhui))
-        .length;
+    final vm = context.watch<TachesVM>();
+    final etat = vm.etat;
+    final listeAffichee = etat is EtatVide || etat is EtatDonnees;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes tâches')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _ouvrirFormulaire,
-        icon: const Icon(Icons.add),
-        label: const Text('Ajouter'),
+      appBar: AppBar(
+        title: const Text('Mes tâches'),
+        actions: [
+          IconButton(
+            tooltip: vm.cocheOptimiste
+                ? 'Coche optimiste (E2) : activée'
+                : 'Coche optimiste (E2) : désactivée',
+            isSelected: vm.cocheOptimiste,
+            icon: const Icon(Icons.flash_off),
+            selectedIcon: const Icon(Icons.flash_on),
+            onPressed: () => context.read<TachesVM>().choisirCocheOptimiste(
+              !vm.cocheOptimiste,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Rafraîchir',
+            icon: const Icon(Icons.refresh),
+            onPressed: etat is EtatChargement
+                ? null
+                : () => context.read<TachesVM>().charger(),
+          ),
+        ],
       ),
-      body: ContenuCentre(
-        largeurMax: 960,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
+      floatingActionButton: listeAffichee
+          ? FloatingActionButton.extended(
+              onPressed: () => _ouvrirFormulaire(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Ajouter'),
+            )
+          : null,
+      body: switch (etat) {
+        EtatChargement(:final reessai) => _VueChargement(reessai: reessai),
+        EtatErreur(:final erreur) => _VueErreur(erreur: erreur),
+        EtatVide() => const _VueMessage(
+          icone: Icons.inbox_outlined,
+          texte: 'Aucune tâche',
+          aide: 'Ajoutez votre première tâche avec « Ajouter ».',
+        ),
+        EtatDonnees() => _donnees(context, vm),
+      },
+    );
+  }
+
+  Widget _donnees(BuildContext context, TachesVM vm) {
+    final aujourdhui = DateTime.now();
+    final resume = vm.resume;
+    final visibles = vm.visibles;
+
+    return ContenuCentre(
+      largeurMax: 960,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Espacement.s,
+              Espacement.m,
+              Espacement.s,
+              0,
+            ),
+            child: _enTete(
+              context,
+              resume,
+              resume.total - resume.faites,
+              vm.nombreEnRetard(aujourdhui),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Espacement.s,
+              Espacement.m,
+              Espacement.s,
+              Espacement.xs,
+            ),
+            child: Center(
+              child: SegmentedButton<Filtre>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final filtre in Filtre.values)
+                    ButtonSegment(value: filtre, label: Text(filtre.libelle)),
+                ],
+                selected: {vm.filtre},
+                onSelectionChanged: (choix) =>
+                    context.read<TachesVM>().choisirFiltre(choix.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                Espacement.s,
-                Espacement.m,
                 Espacement.s,
                 0,
-              ),
-              child: _enTete(context, resume, nombreAFaire, nombreEnRetard),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
                 Espacement.s,
                 Espacement.m,
-                Espacement.s,
-                Espacement.xs,
               ),
-              child: Center(
-                child: SegmentedButton<Filtre>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final filtre in Filtre.values)
-                      ButtonSegment(value: filtre, label: Text(filtre.libelle)),
-                  ],
-                  selected: {_filtre},
-                  onSelectionChanged: (choix) {
-                    setState(() {
-                      _filtre = choix.first;
-                    });
-                  },
-                ),
+              child: Material(
+                color: CouleursCarbon.blanc,
+                shape: Border.all(color: CouleursCarbon.gris20),
+                clipBehavior: Clip.hardEdge,
+                child: visibles.isEmpty
+                    ? _VueMessage(
+                        icone: Icons.inbox_outlined,
+                        texte: vm.filtre.messageVide,
+                      )
+                    : _liste(context, vm, visibles, aujourdhui),
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Espacement.s,
-                  0,
-                  Espacement.s,
-                  Espacement.m,
-                ),
-                child: Material(
-                  color: CouleursCarbon.blanc,
-                  shape: Border.all(color: CouleursCarbon.gris20),
-                  clipBehavior: Clip.hardEdge,
-                  child: visibles.isEmpty
-                      ? _listeVide()
-                      : _liste(visibles, aujourdhui),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -260,27 +214,12 @@ class _EcranListeState extends State<EcranListe> {
     );
   }
 
-  Widget _listeVide() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.inbox_outlined,
-            size: 48,
-            color: CouleursCarbon.gris50,
-          ),
-          const SizedBox(height: Espacement.xs),
-          Text(
-            _filtre.messageVide,
-            style: const TextStyle(color: CouleursCarbon.gris70),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _liste(List<Tache> visibles, DateTime aujourdhui) {
+  Widget _liste(
+    BuildContext context,
+    TachesVM vm,
+    List<Tache> visibles,
+    DateTime aujourdhui,
+  ) {
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 88),
       itemCount: visibles.length,
@@ -296,15 +235,122 @@ class _EcranListeState extends State<EcranListe> {
             padding: const EdgeInsets.only(right: Espacement.s),
             child: const Icon(Icons.delete, color: CouleursCarbon.blanc),
           ),
-          onDismissed: (_) => _supprimer(tache),
+          // La tâche ne quitte la liste qu'après la confirmation (204).
+          confirmDismiss: (_) => supprimerTache(context, tache),
           child: TuileTache(
             tache: tache,
             aujourdhui: aujourdhui,
-            onCocher: () => _cocher(tache),
-            onOuvrir: () => _ouvrirDetail(tache),
+            enCours: vm.enCours(tache.id),
+            onCocher: () => _cocher(context, tache),
+            onOuvrir: () => _ouvrirDetail(context, tache),
           ),
         );
       },
+    );
+  }
+}
+
+class _VueChargement extends StatelessWidget {
+  const _VueChargement({this.reessai});
+
+  /// Non nul pendant un réessai automatique (E1).
+  final Reessai? reessai;
+
+  @override
+  Widget build(BuildContext context) {
+    final reessai = this.reessai;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Espacement.m),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: Espacement.s),
+            if (reessai == null)
+              const Text(
+                'Chargement des tâches…',
+                style: TextStyle(color: CouleursCarbon.gris70),
+              )
+            else ...[
+              Text(
+                'Nouvel essai ${reessai.numero}/${reessai.max}…',
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                reessai.cause.message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: CouleursCarbon.gris70),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VueErreur extends StatelessWidget {
+  const _VueErreur({required this.erreur});
+
+  final ErreurTaches erreur;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Espacement.m),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off,
+              size: 48,
+              color: CouleursCarbon.rouge60,
+            ),
+            const SizedBox(height: Espacement.xs),
+            Text(erreur.message, textAlign: TextAlign.center),
+            const SizedBox(height: Espacement.s),
+            FilledButton.icon(
+              onPressed: () => context.read<TachesVM>().charger(),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VueMessage extends StatelessWidget {
+  const _VueMessage({required this.icone, required this.texte, this.aide});
+
+  final IconData icone;
+  final String texte;
+  final String? aide;
+
+  @override
+  Widget build(BuildContext context) {
+    final aide = this.aide;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icone, size: 48, color: CouleursCarbon.gris50),
+          const SizedBox(height: Espacement.xs),
+          Text(texte, style: const TextStyle(color: CouleursCarbon.gris70)),
+          if (aide != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              aide,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: CouleursCarbon.gris50),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

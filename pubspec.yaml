@@ -1,5 +1,5 @@
 name: mes_taches
-description: "HAI912I · TP 1 — projet de démarrage : Mes tâches, un gestionnaire de tâches personnel"
+description: "HAI912I · TP 2 — Mes tâches : données distantes (REST, état asynchrone, architecture)"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -36,6 +36,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   # Depuis Flutter 3.47, Material est un package séparé (package:flutter/material.dart est déprécié).
   material_ui: ^1.11.1
+  http: ^1.6.0
+  provider: ^6.1.5+1
 
 dev_dependencies:
   flutter_test:

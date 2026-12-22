@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../etat/taches_vm.dart';
 import '../modele/taches.dart';
 import '../theme/theme_carbon.dart';
 import '../widgets/page_centree.dart';
 import '../widgets/panneau.dart';
 
+/// Création (POST) ou modification (PUT) d'une tâche. Le formulaire ne se
+/// ferme qu'après la confirmation du service ; un échec le garde ouvert,
+/// avec ses saisies, et affiche le message. Il se ferme en renvoyant vrai.
 class EcranFormulaire extends StatefulWidget {
-  const EcranFormulaire({super.key, required this.id, this.tacheInitiale});
-
-  final String id;
+  const EcranFormulaire({super.key, this.tacheInitiale});
 
   final Tache? tacheInitiale;
 
@@ -23,6 +26,8 @@ class _EcranFormulaireState extends State<EcranFormulaire> {
   Priorite _priorite = Priorite.normale;
   Echeance _echeance = const SansEcheance();
   String? _erreurEcheance;
+  String? _erreurService;
+  bool _enregistrement = false;
 
   @override
   void initState() {
@@ -91,26 +96,47 @@ class _EcranFormulaireState extends State<EcranFormulaire> {
     });
   }
 
-  void _enregistrer() {
+  Future<void> _enregistrer() async {
     final champsValides = _cleFormulaire.currentState!.validate();
     final erreurEcheance = _validerEcheance();
     setState(() {
       _erreurEcheance = erreurEcheance;
+      _erreurService = null;
     });
     if (!champsValides || erreurEcheance != null) {
       return;
     }
 
+    final initiale = widget.tacheInitiale;
     final note = _note.text.trim();
     final tache = Tache(
-      id: widget.id,
+      // À la création, l'identifiant est attribué par le service.
+      id: initiale?.id ?? '',
       titre: _titre.text.trim(),
       priorite: _priorite,
       echeance: _echeance,
       note: note.isEmpty ? null : note,
-      faite: widget.tacheInitiale?.faite ?? false,
+      faite: initiale?.faite ?? false,
     );
-    Navigator.pop(context, tache);
+
+    final vm = context.read<TachesVM>();
+    setState(() {
+      _enregistrement = true;
+    });
+    final erreur = initiale == null
+        ? await vm.ajouter(tache)
+        : await vm.remplacer(tache);
+    if (!mounted) {
+      return;
+    }
+    if (erreur == null) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      _enregistrement = false;
+      _erreurService = erreur.message;
+    });
   }
 
   @override
@@ -175,6 +201,14 @@ class _EcranFormulaireState extends State<EcranFormulaire> {
                   validator: _validerNote,
                 ),
                 const SizedBox(height: Espacement.l),
+                if (_erreurService != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Espacement.s),
+                    child: Text(
+                      _erreurService!,
+                      style: const TextStyle(color: CouleursCarbon.rouge60),
+                    ),
+                  ),
                 Wrap(
                   alignment: WrapAlignment.end,
                   spacing: Espacement.xs,
@@ -185,8 +219,16 @@ class _EcranFormulaireState extends State<EcranFormulaire> {
                       child: const Text('Annuler'),
                     ),
                     FilledButton(
-                      onPressed: _enregistrer,
-                      child: const Text('Enregistrer'),
+                      onPressed: _enregistrement ? null : _enregistrer,
+                      child: _enregistrement
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: CouleursCarbon.blanc,
+                              ),
+                            )
+                          : const Text('Enregistrer'),
                     ),
                   ],
                 ),

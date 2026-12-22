@@ -150,6 +150,41 @@ Tache tacheDepuisJson(Map<String, Object?> json) {
   );
 }
 
+/// Le document JSON d'une tâche, au format du service : `id`, `title`,
+/// `priority`, `done`, plus `due` (AAAA-MM-JJ) si l'échéance est datée et
+/// `note` si la tâche a une note ; une clé facultative sans valeur est omise.
+///
+/// Lève une [ArgumentError] pour une échéance hebdomadaire, que le service ne
+/// connaît pas.
+Map<String, Object?> tacheVersJson(Tache tache) {
+  final echeance = tache.echeance;
+  final String? due = switch (echeance) {
+    SansEcheance() => null,
+    EcheanceDate(:final date) => _ecrireDate(date),
+    EcheanceHebdo() => throw ArgumentError.value(
+      echeance,
+      'tache.echeance',
+      'le service ne connaît pas les échéances hebdomadaires',
+    ),
+  };
+  final note = tache.note;
+  return {
+    'id': tache.id,
+    'title': tache.titre,
+    'priority': tache.priorite.code,
+    'done': tache.faite,
+    'due': ?due,
+    'note': ?note,
+  };
+}
+
+String _ecrireDate(DateTime date) {
+  final annee = date.year.toString().padLeft(4, '0');
+  final mois = date.month.toString().padLeft(2, '0');
+  final jour = date.day.toString().padLeft(2, '0');
+  return '$annee-$mois-$jour';
+}
+
 DateTime _lireDate(String texte) {
   final morceaux = texte.split('-');
   if (morceaux.length != 3 ||

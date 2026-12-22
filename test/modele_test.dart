@@ -144,6 +144,73 @@ void main() {
     });
   });
 
+  group('tacheVersJson', () {
+    void allerRetour(Tache tache) {
+      final relue = tacheDepuisJson(tacheVersJson(tache));
+      expect(relue.id, tache.id);
+      expect(relue.titre, tache.titre);
+      expect(relue.priorite, tache.priorite);
+      expect(relue.echeance, tache.echeance);
+      expect(relue.note, tache.note);
+      expect(relue.faite, tache.faite);
+    }
+
+    // Sans échéance ni note : les clés facultatives sont omises.
+    test('sans échéance ni note : clés facultatives omises', () {
+      const tache = Tache(id: 't1', titre: 'Lire', faite: true);
+      expect(tacheVersJson(tache), {
+        'id': 't1',
+        'title': 'Lire',
+        'priority': 'normal',
+        'done': true,
+      });
+      allerRetour(tache);
+    });
+
+    // Avec échéance et note : date AAAA-MM-JJ avec zéros.
+    test('avec échéance et note : date AAAA-MM-JJ', () {
+      final tache = Tache(
+        id: 't2',
+        titre: 'Réviser',
+        priorite: Priorite.haute,
+        echeance: EcheanceDate(DateTime(2027, 1, 5)),
+        note: 'chapitre 3, café',
+      );
+      expect(tacheVersJson(tache), {
+        'id': 't2',
+        'title': 'Réviser',
+        'priority': 'high',
+        'done': false,
+        'due': '2027-01-05',
+        'note': 'chapitre 3, café',
+      });
+      allerRetour(tache);
+    });
+
+    // Aller-retour avec seulement une échéance, puis seulement une note.
+    test('aller-retour avec échéance seule, puis note seule', () {
+      allerRetour(
+        Tache(
+          id: 't3',
+          titre: 'A',
+          priorite: Priorite.basse,
+          echeance: EcheanceDate(DateTime(2026, 12, 31)),
+        ),
+      );
+      allerRetour(const Tache(id: 't4', titre: 'B', note: 'n'));
+    });
+
+    // Le service ne connaît pas les échéances hebdomadaires.
+    test('une échéance hebdomadaire lève une ArgumentError', () {
+      expect(
+        () => tacheVersJson(
+          Tache(id: 't5', titre: 'C', echeance: EcheanceHebdo(1)),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('Echeance', () {
     // Un jour hebdomadaire hors de 1..7 est refusé.
     test('une échéance hebdomadaire hors de 1..7 est refusée', () {
