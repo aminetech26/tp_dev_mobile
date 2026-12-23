@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compte-rendu — HAI912I TP 2</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #161616; }
+  h1 { font-size: 20pt; margin: 0 0 6px; }
+  h2 { font-size: 14pt; border-bottom: 2px solid #0f62fe; padding-bottom: 3px; margin-top: 26px; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 18px 0 6px; page-break-after: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #c6c6c6; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f2f4f8; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f4f4f4; padding: 0 2px; }
+  pre { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f4f4; border-left: 3px solid #0f62fe;
+        padding: 8px 10px; white-space: pre-wrap; page-break-inside: avoid; margin: 6px 0; }
+  .titre { height: 250mm; display: flex; flex-direction: column; justify-content: center; text-align: center;
+           page-break-after: always; }
+  .titre p { margin: 4px 0; }
+  .titre .tp { font-size: 16pt; font-weight: 600; margin: 24px 0; }
+  .membres { margin: 28px auto 0; width: 80%; }
+  .a-completer { background: #fff1c2; padding: 0 3px; }
+  .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+  figure { margin: 6px 0; page-break-inside: avoid; }
+  figure.seule { width: 72%; margin: 8px auto; }
+  figure img { width: 100%; border: 1px solid #c6c6c6; display: block; }
+  figcaption { font-size: 8.5pt; color: #525252; text-align: center; margin-top: 3px; }
+  .mermaid { text-align: center; page-break-inside: avoid; margin: 10px 0; }
+  .toc { page-break-after: always; }
+  .toc ol { line-height: 1.8; }
+  .note { font-size: 9.5pt; color: #525252; }
+</style>
+</head>
+<body>
+
+<!-- A. Page de titre -->
+<section class="titre">
+  <p>Université de Montpellier — Faculté des Sciences</p>
+  <p>Année universitaire 2026–2027</p>
+  <p style="margin-top:30px;font-size:13pt">HAI912I — Développement mobile avancé, IoT et embarqué</p>
+  <p class="tp">TP 2 — Données distantes : REST, état asynchrone et architecture</p>
+  <p>Responsable du TP : Bachar Rima</p>
+  <p>Date du rapport : <span class="a-completer">22 décembre 2026</span></p>
+  <table class="membres">
+    <tr><th>Prénom</th><th>Nom</th><th>N° étudiant</th><th>Parcours</th></tr>
+    <tr><td>Ahmed Amine</td><td>GUERRAICHE</td><td>22620396</td><td>IASD</td></tr>
+    <tr><td>Aya</td><td>IDRI</td><td>22620640</td><td>IASD</td></tr>
+    <tr><td>Aimen</td><td>BEKKOUCHE</td><td><span class="a-completer">à compléter</span></td><td>GL</td></tr>
+  </table>
+</section>
+
+<!-- B. Table des matières -->
+<section class="toc">
+  <h2>Table des matières</h2>
+  <ol>
+    <li>Introduction et objectifs</li>
+    <li>Travail réalisé, étape par étape (A1 à D3, puis bonus E1, E2, E3)</li>
+    <li>Conception et diagrammes</li>
+    <li>Extraits de code</li>
+    <li>Résultats et vérifications</li>
+    <li>Difficultés et limites</li>
+    <li>Utilisation des outils d’IA générative</li>
+    <li>Améliorations possibles</li>
+    <li>Conclusion</li>
+    <li>Références</li>
+  </ol>
+</section>
+
+<!-- C. Introduction -->
+<h2>1. Introduction et objectifs</h2>
+<p>Au TP 1, l’application Flutter « Mes tâches » lisait six tâches d’exemple (<code>tachesExempleJson</code>) et les
+gardait en mémoire : liste avec compteur et filtres, détail, formulaire de création validé, modèle immuable
+(<code>Tache</code>, <code>Priorite</code>, <code>Echeance</code>) et fonctions pures (<code>tacheDepuisJson</code>,
+<code>bilan</code>, <code>aFaire</code>…), avec leurs tests.</p>
+<p>Le TP 2 fait vivre les tâches sur le service REST local fourni (<code>serveur_taches</code>). Chaque lecture,
+création, coche ou suppression passe par HTTP, et l’interface n’affiche que ce que le service a confirmé. Les
+objectifs : un client HTTP asynchrone et typé, des échecs typés en quatre familles, une architecture en couches
+(vue → ViewModel → dépôt → service), un écran de liste à quatre états, une seule source de vérité partagée par
+<code>provider</code>, et des tests qui n’utilisent ni le service ni le réseau. Nous avons aussi réalisé les trois
+bonus (E1, E2, E3).</p>
+
+<!-- D. Travail réalisé -->
+<h2>2. Travail réalisé, étape par étape</h2>
+
+<h3>A1 — Lancer et explorer le service</h3>
+<p>Le service a été lancé avec <code>dart run bin/serveur_taches.dart --port 8081</code> (sur notre machine, le
+port 8080 est occupé par le listener Oracle <code>TNSLSNR</code>). Les requêtes ont été envoyées avec
+<code>curl</code> ; les corps accentués sont dans des fichiers UTF-8 envoyés par <code>--data-binary @fichier</code>
+(sous Windows, <code>-d</code> casse l’encodage). Résultats obtenus :</p>
+<table>
+  <tr><th>Requête</th><th>Méthode</th><th>Chemin</th><th>Statut</th><th>Corps de la réponse</th></tr>
+  <tr><td>La liste</td><td>GET</td><td>/taches</td><td>200</td><td>tableau des six tâches t1 à t6</td></tr>
+  <tr><td>Une tâche existante</td><td>GET</td><td>/taches/t4</td><td>200</td><td><code>{"id":"t4","title":"Appeler le dentiste","priority":"normal","done":false,"due":"2026-11-20"}</code></td></tr>
+  <tr><td>Une tâche absente</td><td>GET</td><td>/taches/t99</td><td>404</td><td><code>{"erreur":"tâche introuvable : t99"}</code></td></tr>
+  <tr><td>Création</td><td>POST</td><td>/taches</td><td>201</td><td><code>{"id":"t7","title":"Réviser le CM 02","priority":"high","done":false,"due":"2027-01-10"}</code> (en-tête <code>Location: /taches/t7</code>)</td></tr>
+  <tr><td>Création refusée (titre vide)</td><td>POST</td><td>/taches</td><td>400</td><td><code>{"erreur":"« title » : ne doit pas être vide"}</code></td></tr>
+  <tr><td>Remplacement (coche de t2)</td><td>PUT</td><td>/taches/t2</td><td>200</td><td>la tâche t2 avec <code>"done":true</code></td></tr>
+  <tr><td>Suppression</td><td>DELETE</td><td>/taches/t3</td><td>204</td><td>aucun corps</td></tr>
+  <tr><td>Scénario <i>erreur</i></td><td>GET</td><td>/taches</td><td>500</td><td><code>{"erreur":"panne simulée du serveur"}</code></td></tr>
+  <tr><td>Scénario <i>invalide</i></td><td>GET</td><td>/taches</td><td>200</td><td>JSON tronqué : <code>[{"id": "t1", "title": "Installer</code></td></tr>
+  <tr><td>Scénario <i>inattendu</i></td><td>GET</td><td>/taches</td><td>200</td><td>JSON lisible hors contrat : <code>"priority":"urgent"</code>, titre absent, <code>"done":"non"</code></td></tr>
+  <tr><td>Pré-vol CORS</td><td>OPTIONS</td><td>/taches/t1</td><td>204</td><td>en-têtes <code>access-control-allow-*</code>, sans corps</td></tr>
+  <tr><td>Serveur arrêté</td><td>GET</td><td>/taches</td><td>—</td><td>aucune réponse : <code>curl</code> sort avec le code 7 (connexion refusée)</td></tr>
+</table>
+<p><b>404 reçu contre serveur injoignable.</b> Un 404 est une <i>réponse</i> : le serveur a reçu la requête, l’a
+comprise et dit que la ressource n’existe pas, avec un statut et un corps <code>{"erreur": …}</code> que le code
+peut lire. Un serveur injoignable ne donne <i>aucune</i> réponse : la connexion est refusée ou le délai expire, il
+n’y a ni statut ni corps, et c’est le transport qui échoue (<code>ClientException</code>,
+<code>TimeoutException</code>). Dans l’application, le premier devient un <code>Refus</code> (« cette tâche
+n’existe plus », suivi d’un rechargement), le second un <code>EchecTransport</code> (« service injoignable »).</p>
+<p>Journal du service pendant ces requêtes (sortie réelle du terminal) :</p>
+<pre>Service des tâches : http://localhost:8081/taches
+6 tâche(s) ; latence ajoutée : 0 ms
+Scénarios : http://localhost:8081/scenario/&lt;nom&gt; (normal, lent, bloque, erreur, invalide, inattendu)
+GET     /taches                -&gt; 200  (0 ms, scénario normal)
+GET     /taches/t4             -&gt; 200  (1 ms, scénario normal)
+GET     /taches/t99            -&gt; 404  (0 ms, scénario normal)
+POST    /taches                -&gt; 201  (22 ms, scénario normal)
+POST    /taches                -&gt; 400  (0 ms, scénario normal)
+PUT     /taches/t2             -&gt; 200  (1 ms, scénario normal)
+DELETE  /taches/t3             -&gt; 204  (1 ms, scénario normal)
+GET     /scenario/erreur       -&gt; 200  (2 ms, scénario erreur)
+GET     /taches                -&gt; 500  (0 ms, scénario erreur)
+GET     /scenario/invalide     -&gt; 200  (1 ms, scénario invalide)
+GET     /taches                -&gt; 200  (0 ms, scénario invalide)
+GET     /scenario/inattendu    -&gt; 200  (0 ms, scénario inattendu)
+GET     /taches                -&gt; 200  (1 ms, scénario inattendu)
+GET     /reinitialiser         -&gt; 200  (0 ms, scénario normal)
+OPTIONS /taches/t1             -&gt; 204  (0 ms, scénario normal)</pre>
+
+<h3>A2 — Configurer l’adresse du service</h3>
+<p><code>http</code> et <code>provider</code> ont été ajoutés par <code>flutter pub add http provider</code>.
+L’adresse est écrite en un seul endroit, <code>lib/main.dart</code> :</p>
+<pre>const adresseTaches = String.fromEnvironment(
+  'TACHES_URL',
+  defaultValue: 'http://localhost:8080/',
+);</pre>
+<p>Vérification : service lancé avec <code>--port 8081</code>, application lancée avec
+<code>flutter run -d chrome --dart-define=TACHES_URL=http://localhost:8081/</code> ; la liste s’affiche et le
+journal du service sur 8081 montre <code>GET /taches 200</code>. <code>ServiceTaches</code> ajoute le « / » final
+s’il manque, pour que <code>resolve('taches')</code> donne bien <code>…/taches</code>.</p>
+<table>
+  <tr><th>Cible</th><th>Adresse</th><th>Pourquoi</th></tr>
+  <tr><td>Chrome</td><td><code>http://localhost:8080/</code></td><td>l’application tourne sur la même machine que le service.</td></tr>
+  <tr><td>Émulateur Android</td><td><code>http://10.0.2.2:8080/</code></td><td>dans l’émulateur, <code>localhost</code> désigne l’émulateur lui-même ; <code>10.0.2.2</code> est l’alias de la machine hôte. Le HTTP non chiffré est autorisé seulement en débogage et seulement pour 10.0.2.2 (<code>android/app/src/debug/res/xml/network_security_config.xml</code>).</td></tr>
+  <tr><td>Téléphone réel</td><td><code>http://192.168.x.y:8080/</code></td><td>l’adresse IP de la machine sur le même réseau Wi-Fi ; service lancé avec <code>--hote 0.0.0.0</code> et port ouvert dans le pare-feu.</td></tr>
+</table>
+<p><b>CORS.</b> Dans Chrome, l’application est servie sur un port (par exemple <code>localhost:53000</code>) et le
+service sur un autre (<code>localhost:8081</code>) : ce sont deux origines différentes. Le navigateur ne laisse un
+script lire une réponse d’une autre origine que si elle porte <code>access-control-allow-origin</code>. Pour un PUT,
+un DELETE ou un corps JSON, il envoie d’abord une requête OPTIONS (pré-vol) et attend les méthodes et en-têtes
+permis. Sans ces en-têtes, la même requête marcherait sur Android mais échouerait dans Chrome par une
+<code>ClientException</code> (« Failed to fetch »). Le service fourni envoie ces en-têtes (pré-vol vérifié en A1).</p>
+<figure class="seule"><img src="captures/01-liste.png" alt="Liste des tâches">
+<figcaption>Figure 1 — Application construite avec <code>TACHES_URL=http://localhost:8081/</code> : les six tâches
+viennent du service lancé sur le port 8081 (journal : <code>GET /taches -&gt; 200</code>).</figcaption></figure>
+
+<h3>A3 — Lire les tâches</h3>
+<p><code>ServiceTaches</code> (<code>lib/donnees/service_taches.dart</code>) est la seule classe qui parle HTTP et
+manipule du JSON. Elle reçoit par son constructeur un <code>http.Client</code>, l’adresse de base et un délai, et
+ne garde aucun état entre deux requêtes. <code>lister()</code> envoie <code>GET /taches</code>, vérifie le statut
+200, décode les octets en UTF-8 (<code>utf8.decode(reponse.bodyBytes)</code>, et non <code>reponse.body</code>, qui
+suppose du Latin-1 sans <code>charset</code>), vérifie que c’est un tableau d’objets, puis type chaque élément avec
+<code>tacheDepuisJson</code> du TP 1. <code>tachesExempleJson</code> a quitté <code>lib/</code> : il ne sert plus
+qu’aux tests (<code>test/donnees_exemple.dart</code>).</p>
+<p><b>Délai : 10 secondes.</b> Une réponse normale prend quelques millisecondes et le scénario <i>lent</i> 3 s :
+10 s laisse une large marge à un réseau lent sans faux échec. Le scénario <i>bloque</i> répond après 30 s : 10 s
+le signale bien avant, ce qu’un utilisateur peut encore attendre. Le délai est injecté par le constructeur, ce qui
+permet un délai de quelques millisecondes dans les tests.</p>
+<p>Point de contrôle : service normal, les six tâches t1 à t6 s’affichent ; avec <code>--latence 1500</code>,
+l’indicateur tourne environ une seconde et demie avant la liste.</p>
+<p>La liste obtenue est celle de la figure 1.</p>
+
+<h3>A4 — Des échecs typés, et l’écriture en JSON</h3>
+<p>Les échecs sont une classe scellée <code>ErreurTaches</code> (<code>lib/donnees/erreurs_taches.dart</code>).
+<code>ServiceTaches</code> traduit toute exception brute à la frontière : <code>TimeoutException</code> et
+<code>ClientException</code> dans <code>_envoyer</code>, <code>FormatException</code> dans <code>_decoder</code>
+et <code>_lireTache</code>, et les statuts dans <code>_attendre</code>. Aucune exception brute ne dépasse cette
+classe. Le message affiché est défini à un seul endroit, le getter <code>message</code> (un <code>switch</code>
+exhaustif sur la classe scellée).</p>
+<table>
+  <tr><th>Erreur</th><th>Ce qui la déclenche</th><th>Message affiché</th></tr>
+  <tr><td><code>EchecTransport</code></td><td>pas de réponse : serveur arrêté, mauvaise adresse, CORS refusé (<code>ClientException</code>)</td><td>« Service injoignable : vérifiez qu’il est lancé et son adresse. »</td></tr>
+  <tr><td><code>EchecTransport(delaiDepasse: true)</code></td><td>pas de réponse dans le délai de 10 s (scénario <i>bloque</i>)</td><td>« Le service ne répond pas (délai dépassé). Réessayez plus tard. »</td></tr>
+  <tr><td><code>Refus(404)</code></td><td>tâche absente sur le service (supprimée ailleurs, service relancé)</td><td>« Cette tâche n’existe plus sur le service. » (puis la liste est rechargée)</td></tr>
+  <tr><td><code>Refus(400)</code></td><td>corps refusé par le service, par exemple titre trop long</td><td>« Le service a refusé la demande : » suivi du message <code>erreur</code> du service</td></tr>
+  <tr><td><code>PanneService</code></td><td>statut 5xx (scénario <i>erreur</i>)</td><td>« Le service est en panne (erreur 500). Réessayez plus tard. »</td></tr>
+  <tr><td><code>ReponseIllisible</code></td><td>JSON tronqué (<i>invalide</i>), JSON hors contrat (<i>inattendu</i>), ou statut de succès inattendu (par exemple 200 au lieu de 201)</td><td>« Le service a envoyé une réponse illisible. »</td></tr>
+</table>
+<p><code>tacheVersJson</code> (dans <code>lib/modele/taches.dart</code>) produit <code>id</code>, <code>title</code>,
+<code>priority</code>, <code>done</code>, plus <code>due</code> (AAAA-MM-JJ) et <code>note</code> seulement si elles
+existent, grâce aux éléments nuls <code>'due': ?due</code>. Pour une échéance hebdomadaire, elle lève une
+<code>ArgumentError</code>. Les écritures du service :</p>
+<table>
+  <tr><th>Méthode du service</th><th>Requête</th><th>Succès</th><th>Échecs</th></tr>
+  <tr><td><code>creer(tache)</code></td><td>POST /taches, corps sans <code>id</code></td><td>201 + tâche créée</td><td>400 → Refus ; 5xx → Panne ; autre → Illisible</td></tr>
+  <tr><td><code>remplacer(tache)</code></td><td>PUT /taches/{id}, tâche complète</td><td>200 + tâche enregistrée</td><td>400, 404 → Refus ; 5xx → Panne</td></tr>
+  <tr><td><code>supprimer(id)</code></td><td>DELETE /taches/{id}</td><td>204</td><td>404 → Refus ; 5xx → Panne</td></tr>
+</table>
+<p>Point de contrôle A : les scénarios <i>erreur</i>, <i>invalide</i>, <i>inattendu</i>, <i>bloque</i> et le service
+arrêté produisent chacun l’erreur attendue, affichée avec « Réessayer », sans exception non rattrapée dans la
+console.</p>
+<div class="figs">
+<figure><img src="captures/04-erreur-panne.png" alt="Panne du service">
+<figcaption>Figure 2 — Scénario <i>erreur</i> : <code>PanneService</code> (500), après les réessais de E1.</figcaption></figure>
+<figure><img src="captures/05-erreur-illisible.png" alt="Réponse illisible">
+<figcaption>Figure 3 — Scénario <i>inattendu</i> : <code>ReponseIllisible</code>, sans réessai.</figcaption></figure>
+</div>
+
+<h3>B1 — Séparer les responsabilités</h3>
+<p>Quatre rôles, dans un seul sens : les <b>écrans</b> (<code>EcranListe</code>, <code>EcranDetail</code>,
+<code>EcranFormulaire</code>) affichent et transmettent les actions ; le <b>ViewModel</b> <code>TachesVM</code>
+décide et porte l’état ; le <b>dépôt</b> <code>DepotTaches</code> (interface) fournit les tâches ; le
+<b>service</b> <code>ServiceTaches</code> parle HTTP. Les objets sont construits à un seul endroit, la fonction
+<code>main()</code> (racine de composition), puis injectés : <code>http.Client</code> → <code>ServiceTaches</code> →
+<code>DepotTachesRest</code> → <code>TachesVM</code>, fourni aux écrans par <code>ChangeNotifierProvider</code>.
+<code>TachesVM</code> n’importe ni <code>http</code> ni de widget : seulement <code>foundation.dart</code>, le dépôt,
+les erreurs et le modèle. Les tests remplacent le dépôt par <code>FauxDepot</code>. Diagramme en section 3.1.</p>
+
+<h3>B2 — Les états de l’écran de liste</h3>
+<p>Les états sont une classe scellée <code>EtatListe</code> à quatre sous-classes : <code>EtatChargement</code>,
+<code>EtatVide</code>, <code>EtatDonnees(taches)</code> et <code>EtatErreur(erreur)</code>. Le ViewModel en garde
+un seul à la fois : « chargement et erreur » ne peut pas être représenté, et des données sans liste non plus
+(<code>EtatDonnees</code> n’est jamais vide, une liste vide donne <code>EtatVide</code>). L’écran fait un
+<code>switch</code> exhaustif sur l’état : le compilateur refuse un état oublié.</p>
+<p>Transitions : à la création, <code>EtatChargement</code> ; <code>charger()</code> donne <code>EtatVide</code>,
+<code>EtatDonnees</code> ou <code>EtatErreur</code> ; « Réessayer » et « Rafraîchir » repassent par
+<code>EtatChargement</code> ; une création, une coche ou une suppression confirmées font passer entre
+<code>EtatVide</code> et <code>EtatDonnees</code> sans rechargement. Le chargement est lancé hors de
+<code>build</code> : à la création du ViewModel (<code>create: (_) =&gt; TachesVM(…)..charger()</code>) et dans les
+fonctions de rappel des boutons. Deux appels simultanés de <code>charger()</code> partagent la même lecture.
+Diagramme en section 3.3.</p>
+<div class="figs">
+<figure><img src="captures/02-chargement.png" alt="Chargement">
+<figcaption>Figure 4 — Chargement (scénario <i>lent</i>, environ 3 s).</figcaption></figure>
+<figure><img src="captures/16-vide.png" alt="Liste vide">
+<figcaption>Figure 5 — Vide (service vidé par <code>/vider</code>).</figcaption></figure>
+<figure><img src="captures/17-injoignable.png" alt="Service injoignable">
+<figcaption>Figure 6 — Erreur : service arrêté (<code>EchecTransport</code>), avec « Réessayer ».</figcaption></figure>
+<figure><img src="captures/18-reessayer-ok.png" alt="Après Réessayer">
+<figcaption>Figure 7 — Service relancé : « Réessayer » affiche la liste.</figcaption></figure>
+</div>
+
+<h3>B3 — Une seule source de vérité, partagée</h3>
+<table>
+  <tr><th>Information</th><th>Où elle vit</th><th>Qui la modifie</th></tr>
+  <tr><td>Liste des tâches confirmées</td><td><code>TachesVM._etat</code> (<code>EtatDonnees.taches</code>, liste non modifiable)</td><td><code>charger</code>, <code>ajouter</code>, <code>remplacer</code>/<code>cocher</code>, <code>supprimer</code>, après la réponse du service</td></tr>
+  <tr><td>Compteur « à faire », statistiques</td><td>calculés (<code>resume</code>, <code>nombreEnRetard</code>), jamais stockés</td><td>—</td></tr>
+  <tr><td>Filtre</td><td><code>TachesVM._filtre</code> ; liste filtrée calculée par <code>visibles</code></td><td><code>choisirFiltre</code></td></tr>
+  <tr><td>Tâche du détail</td><td>lue par son identifiant : <code>vm.tache(id)</code></td><td>— (l’écran ne garde que l’id)</td></tr>
+  <tr><td>Opérations en cours</td><td><code>TachesVM._enCours</code> (ensemble d’ids)</td><td><code>_operation</code></td></tr>
+  <tr><td>Saisies du formulaire</td><td>l’état local du formulaire (contrôleurs)</td><td>l’utilisateur ; c’est un brouillon, pas une donnée du service</td></tr>
+</table>
+<p>Chaque modification appelle <code>notifyListeners()</code> ; chaque écran fait
+<code>context.watch&lt;TachesVM&gt;()</code> dans <code>build</code> et se reconstruit ; les fonctions de rappel
+utilisent <code>context.read</code>. Ainsi une coche depuis le détail met à jour la liste, le compteur, le filtre
+et le détail ensemble, sans aucune copie de la liste dans un écran.</p>
+
+<h3>C1 — Créer une tâche</h3>
+<p>Le formulaire du TP 1 garde ses règles (titre obligatoire, 60 caractères au plus, espaces retirés, échéance pas
+avant aujourd’hui). « Enregistrer » appelle <code>vm.ajouter(brouillon)</code>, qui appelle
+<code>depot.creer</code> → <code>POST /taches</code> sans <code>id</code>. La tâche ajoutée est celle de la réponse
+201, avec l’identifiant attribué par le service (t7, t8…). Pendant l’envoi, le bouton est désactivé. Un refus ou un
+échec laisse le formulaire ouvert avec ses saisies et affiche le message sous les champs.</p>
+<div class="figs">
+<figure><img src="captures/13-creation.png" alt="Création réussie">
+<figcaption>Figure 8 — « Réviser le CM 02 » créée (201) : ajoutée en fin de liste, total 7.</figcaption></figure>
+<figure><img src="captures/14-creation-refusee.png" alt="Création en échec">
+<figcaption>Figure 9 — Création en échec (scénario <i>erreur</i>) : formulaire ouvert, saisie conservée, message.</figcaption></figure>
+</div>
+
+<h3>C2 — Cocher une tâche</h3>
+<p>Depuis la liste (case de <code>TuileTache</code>) comme depuis le détail (« Marquer comme faite »),
+<code>vm.cocher(tache)</code> construit <code>tache.copyWith(faite: !tache.faite)</code> et l’envoie par
+<code>PUT</code>. Après la confirmation, la tâche <i>reçue</i> remplace l’ancienne dans une nouvelle liste
+(immuabilité), et la liste, le compteur, le filtre et le détail sont à jour sans rechargement. Un échec laisse
+l’état inchangé et renvoie l’erreur, affichée dans un SnackBar. Un 404 recharge la liste. Pendant l’opération, la
+case et les boutons de cette tâche sont désactivés (<code>vm.enCours(id)</code>), et un second appel est ignoré.
+Après une coche réussie depuis le détail, nous fermons le détail pour revenir à la liste où l’effet (filtre,
+compteur) est visible. Diagramme de séquence en section 3.2.</p>
+<p>Point de contrôle C2 : avec le filtre « À faire », « Relire le CM 01 » est ouverte puis cochée depuis son
+détail. Elle quitte la liste, le compteur passe de 5 à 4, et le service confirme :</p>
+<pre>$ curl http://localhost:8081/taches/t2
+{"id":"t2","title":"Relire le CM 01","priority":"normal","done":true,"note":"records, patterns, classes scellées"}</pre>
+<div class="figs">
+<figure><img src="captures/10-detail.png" alt="Détail">
+<figcaption>Figure 10 — Détail de « Relire le CM 01 », ouvert depuis le filtre « À faire ».</figcaption></figure>
+<figure><img src="captures/11-apres-coche-detail.png" alt="Après la coche">
+<figcaption>Figure 11 — Après « Marquer comme faite » : la tâche a quitté « À faire », 4 à faire.</figcaption></figure>
+</div>
+<figure class="seule"><img src="captures/06-coche-refusee.png" alt="Coche refusée">
+<figcaption>Figure 12 — Scénario <i>erreur</i> : la coche de « Relire le CM 01 » échoue, la case reste vide, le
+compteur reste à 5 et le SnackBar affiche le message.</figcaption></figure>
+
+<h3>C3 — Supprimer une tâche</h3>
+<p>Par un glissement vers la gauche dans la liste (<code>Dismissible</code>) ou le bouton « Supprimer » du détail.
+Le <code>confirmDismiss</code> attend <code>vm.supprimer</code> : la tâche ne quitte la liste qu’après le 204. Un
+échec renvoie <code>false</code>, la tâche reste à sa place et le message s’affiche. Une suppression depuis le
+détail ferme le détail. Un SnackBar propose « Annuler », qui recrée la tâche (POST) à son ancienne place.</p>
+<figure class="seule"><img src="captures/15-suppression.png" alt="Suppression">
+<figcaption>Figure 13 — « Faire les courses » supprimée depuis son détail : détail fermé, tâche retirée après
+le 204, « Annuler » proposé.</figcaption></figure>
+
+<h3>D1 — Tester le service HTTP et le JSON</h3>
+<p><code>test/service_test.dart</code> utilise un <code>MockClient</code> qui répond des octets UTF-8 (fonction
+<code>reponseJson</code>) : lecture de la liste avec accents ; liste vide ; adresse sans « / » ; 404 et 400 →
+<code>Refus</code> avec le message du service ; 500 → <code>PanneService</code> ; JSON tronqué, hors contrat et
+objet au lieu d’un tableau → <code>ReponseIllisible</code> ; <code>ClientException</code> et absence de réponse
+(délai de 50 ms injecté) → <code>EchecTransport</code> ; POST (méthode, URL, corps sans <code>id</code>, tâche
+renvoyée) ; PUT ; DELETE ; statuts de succès inattendus. <code>test/modele_test.dart</code> teste
+<code>tacheVersJson</code> et l’aller-retour avec <code>tacheDepuisJson</code>, avec et sans échéance et note.</p>
+
+<h3>D2 — Tester l’état de l’application</h3>
+<p><code>test/faux_depot.dart</code> implémente <code>DepotTaches</code> en mémoire, avec <code>prochainEchec</code>,
+<code>echecsSuivants</code> (plusieurs échecs de suite, pour E1), <code>attente</code> (réponse retenue) et le
+journal <code>appels</code>. <code>test/taches_vm_test.dart</code> vérifie la suite des états (chargement →
+données, vide ou erreur), la coche confirmée et refusée, le 404 suivi d’un rechargement, la création et la
+suppression confirmées, l’opération unique par tâche et les filtres. <code>test/ecrans_test.dart</code> lance
+l’application réelle sur le faux dépôt : notamment « erreur affiche « Réessayer », qui recharge la liste ».</p>
+
+<h3>D3 — Qualité et reproductibilité</h3>
+<p><code>flutter analyze</code> : « No issues found! » ; <code>dart format</code> : 0 fichier modifié ;
+<code>flutter test</code> : 108 tests passent, service arrêté ; <code>flutter build web</code> réussit. Pas de
+<code>print</code>, pas de requête dans <code>build</code>, aucune adresse hors <code>adresseTaches</code>, aucun
+secret. Le projet se reconstruit avec les commandes du README (<code>flutter create --platforms=web,android .</code>,
+<code>flutter pub get</code>…).</p>
+
+<h3>Bonus E1 — Réessayer automatiquement, avec un délai croissant</h3>
+<p><code>PolitiqueReessai</code> (<code>lib/etat/reessai.dart</code>) est injectée dans <code>TachesVM</code>. Une
+lecture qui échoue par <code>EchecTransport</code> ou <code>PanneService</code> est réessayée au plus 3 fois,
+après 0,5 s, 1 s puis 2 s. Pendant l’attente, l’état est <code>EtatChargement(reessai: (numero, max, cause))</code>
+et l’écran affiche « Nouvel essai 2/3… » avec la cause. C’est toujours un chargement : aucun état « chargement et
+erreur » n’est introduit. La fonction d’attente est injectée : les tests enregistrent les délais demandés sans
+attendre.</p>
+<p><b>Pourquoi pas les autres cas ?</b> Un refus (4xx) dit que la requête elle-même est fautive : la même requête
+serait refusée encore. Une réponse illisible vient d’un service qui ne respecte pas son contrat : le même service
+renverrait la même chose. Une écriture n’est pas réessayée parce qu’un POST n’est pas idempotent : si la réponse
+s’est perdue après la création, le réessai créerait la tâche deux fois. Pour PUT et DELETE, un réessai après un
+succès perdu donnerait un 404 trompeur. Pour les écritures, c’est à l’utilisateur de décider.</p>
+<figure class="seule"><img src="captures/03-reessai.png" alt="Réessai automatique">
+<figcaption>Figure 14 — Scénario <i>erreur</i> : premier échec, l’écran annonce « Nouvel essai 1/3… » et sa
+cause.</figcaption></figure>
+
+<h3>Bonus E2 — Mise à jour optimiste, avec retour arrière</h3>
+<p>L’icône éclair de la barre active <code>vm.cocheOptimiste</code> (désactivée par défaut, pour respecter C2). En
+mode optimiste, <code>cocher</code> remplace la tâche dans l’état tout de suite, puis envoie le PUT. En cas de
+succès, la tâche reçue remplace la version optimiste. En cas d’échec, la version d’avant est restaurée et l’erreur
+est affichée. La tâche reste marquée « en cours » jusqu’à la réponse, ce qui empêche une seconde coche.</p>
+<div class="figs">
+<figure><img src="captures/07-e2-optimiste.png" alt="Coche optimiste">
+<figcaption>Figure 15 — Mode optimiste (éclair actif), scénario <i>lent</i> : « Faire les courses » est cochée
+avant la réponse (case grisée : en cours), 4 à faire.</figcaption></figure>
+<figure><img src="captures/08-e2-retour-arriere.png" alt="Retour arrière">
+<figcaption>Figure 16 — Scénario <i>erreur</i> : la coche de « Appeler le dentiste » est annulée, la case revient
+vide et le message s’affiche.</figcaption></figure>
+</div>
+<table>
+  <tr><th></th><th>Confirmée (C2)</th><th>Optimiste (E2)</th></tr>
+  <tr><td>Réactivité</td><td>délai visible (3 s en scénario lent)</td><td>immédiate</td></tr>
+  <tr><td>Vérité affichée</td><td>toujours ce que le service a confirmé</td><td>parfois une prévision, qui peut être annulée</td></tr>
+  <tr><td>En cas d’échec</td><td>rien ne bouge, un message</td><td>la case revient en arrière, un message : plus surprenant</td></tr>
+  <tr><td>Complexité</td><td>simple</td><td>il faut garder l’ancienne version et gérer le retour arrière</td></tr>
+</table>
+<p>L’optimiste convient aux opérations fréquentes qui échouent rarement (une coche) ; la confirmée convient quand
+un faux succès coûte cher (paiement, suppression).</p>
+
+<h3>Bonus E3 — Modifier une tâche</h3>
+<p>« Modifier » dans le détail ouvre <code>EcranFormulaire(tacheInitiale: tache)</code> pré-rempli, avec les mêmes
+règles de validation. L’enregistrement appelle <code>vm.remplacer</code> (PUT) et la tâche reçue remplace
+l’ancienne. Un échec garde le formulaire ouvert avec le message. Tests : « modifier une tâche depuis le détail,
+même formulaire » et « modification refusée, formulaire ouvert ».</p>
+
+<!-- E. Conception -->
+<h2>3. Conception et diagrammes</h2>
+<h3>3.1 Organisation de l’application (B1)</h3>
+<div class="mermaid">
+classDiagram
+  direction TB
+  class EcranListe {
+    +build()
+  }
+  class EcranDetail {
+    +String id
+    +build()
+  }
+  class EcranFormulaire {
+    +Tache tacheInitiale
+  }
+  class TachesVM {
+    &lt;&lt;ChangeNotifier&gt;&gt;
+    -EtatListe _etat
+    -Filtre _filtre
+    -Set~String~ _enCours
+    +charger()
+    +cocher(Tache) ErreurTaches
+    +remplacer(Tache) ErreurTaches
+    +ajouter(Tache) ErreurTaches
+    +supprimer(Tache) ErreurTaches
+    +visibles()
+    +resume()
+    +tache(id)
+  }
+  class PolitiqueReessai {
+    +int maxReessais
+    +Duration delaiInitial
+    +Attente attendre
+  }
+  class EtatListe {
+    &lt;&lt;sealed&gt;&gt;
+  }
+  class DepotTaches {
+    &lt;&lt;interface&gt;&gt;
+    +lister() List~Tache~
+    +creer(Tache) Tache
+    +remplacer(Tache) Tache
+    +supprimer(String)
+  }
+  class DepotTachesRest
+  class FauxDepot
+  class ServiceTaches {
+    +Client client
+    +Duration delai
+  }
+  class ErreurTaches {
+    &lt;&lt;sealed&gt;&gt;
+    +String message
+  }
+  ErreurTaches <|-- EchecTransport
+  ErreurTaches <|-- Refus
+  ErreurTaches <|-- PanneService
+  ErreurTaches <|-- ReponseIllisible
+  EcranListe --> TachesVM : watch, read
+  EcranDetail --> TachesVM
+  EcranFormulaire --> TachesVM
+  TachesVM --> EtatListe
+  TachesVM --> PolitiqueReessai
+  TachesVM --> DepotTaches
+  DepotTachesRest ..|> DepotTaches
+  FauxDepot ..|> DepotTaches
+  DepotTachesRest --> ServiceTaches
+  ServiceTaches ..> ErreurTaches : lève
+</div>
+<p class="note">main() construit http.Client → ServiceTaches → DepotTachesRest, puis MesTachesApp crée TachesVM dans
+un ChangeNotifierProvider placé au-dessus de MaterialApp, donc de tous les écrans.</p>
+
+<h3>3.2 Séquence d’une coche (C2), succès et échec</h3>
+<div class="mermaid">
+sequenceDiagram
+  actor U as Utilisateur
+  participant T as TuileTache
+  participant L as EcranListe
+  participant VM as TachesVM
+  participant D as DepotTachesRest
+  participant S as ServiceTaches
+  participant API as Service REST
+  U->>T: touche la case
+  T->>L: onCocher()
+  L->>VM: _cocher → read().cocher(tache)
+  VM->>VM: copyWith(faite: !faite)<br/>_operation : _enCours.add(id), notifyListeners
+  VM->>D: remplacer(cochee)
+  D->>S: remplacer(cochee)
+  S->>API: PUT /taches/t2 (tacheVersJson)
+  alt succès
+    API-->>S: 200 + tâche enregistrée
+    S-->>D: Tache (tacheDepuisJson)
+    D-->>VM: Tache reçue
+    VM->>VM: _remplacerDansEtat(recue)<br/>nouvelle EtatDonnees
+    VM-->>L: null
+  else échec (500, transport, illisible)
+    API-->>S: 500 {"erreur": ...}
+    S-->>D: throw PanneService
+    D-->>VM: throw PanneService
+    VM->>VM: état inchangé (404 : charger())
+    VM-->>L: ErreurTaches
+    L->>U: afficherErreur → SnackBar(erreur.message)
+  end
+  VM->>VM: _enCours.remove(id), notifyListeners
+  VM-->>T: watch → reconstruction (case, compteur, filtre, détail)
+</div>
+
+<h3>3.3 États de l’écran de liste (B2, E1)</h3>
+<div class="mermaid">
+stateDiagram-v2
+  [*] --> Chargement : TachesVM(...)..charger()
+  Chargement --> Donnees : liste non vide
+  Chargement --> Vide : liste vide
+  Chargement --> Erreur : échec définitif
+  Chargement --> Chargement : échec passager, nouvel essai n/3 (E1)
+  Erreur --> Chargement : Réessayer
+  Donnees --> Chargement : Rafraîchir
+  Vide --> Chargement : Rafraîchir
+  Vide --> Donnees : création confirmée
+  Donnees --> Vide : dernière suppression confirmée
+  Donnees --> Donnees : coche / création / suppression confirmée
+</div>
+
+<!-- F. Extraits -->
+<h2>4. Extraits de code</h2>
+<p><b>La frontière des exceptions</b> (<code>ServiceTaches._envoyer</code>) : c’est ici que l’absence de réponse
+devient une erreur de l’application. Rien de brut ne remonte au-delà.</p>
+<pre>try {
+  return await requete().timeout(delai);
+} on TimeoutException {
+  throw EchecTransport('pas de réponse après ${delai.inMilliseconds} ms', delaiDepasse: true);
+} on http.ClientException catch (e) {
+  throw EchecTransport(e.message);
+}</pre>
+<p><b>Le statut lu avant le corps</b> (<code>_attendre</code>) : un 404 et un 500 sont des réponses, classées par
+famille.</p>
+<pre>if (statut == succes) return;
+if (statut == 400 || statut == 404) throw Refus(statut, _messageService(reponse));
+if (statut &gt;= 500 &amp;&amp; statut &lt; 600) throw PanneService(statut, _messageService(reponse));
+throw ReponseIllisible('statut inattendu : $statut (attendu : $succes)');</pre>
+<p><b>Les états impossibles exclus par le type</b> : une classe scellée, et un <code>switch</code> exhaustif dans
+l’écran.</p>
+<pre>body: switch (etat) {
+  EtatChargement(:final reessai) =&gt; _VueChargement(reessai: reessai),
+  EtatErreur(:final erreur) =&gt; _VueErreur(erreur: erreur),
+  EtatVide() =&gt; const _VueMessage(...),
+  EtatDonnees() =&gt; _donnees(context, vm),
+},</pre>
+<p><b>Une opération, une seule fois, et seulement après confirmation</b> (<code>TachesVM._operation</code>) :</p>
+<pre>if (!_enCours.add(id)) return null;   // déjà en cours : ignorée
+_notifier();
+try {
+  await action();                      // l'état ne change qu'après la réponse
+  return null;
+} on ErreurTaches catch (erreur) {
+  if (erreur case Refus(statut: 404)) await charger();
+  return erreur;                       // l'écran affiche erreur.message
+} finally {
+  _enCours.remove(id);
+  _notifier();
+}</pre>
+<p><b>Retour arrière optimiste</b> (E2) :</p>
+<pre>_remplacerDansEtat(cochee);
+_notifier();
+try {
+  _remplacerDansEtat(await _depot.remplacer(cochee));
+} on ErreurTaches {
+  _remplacerDansEtat(tache); // retour arrière
+  rethrow;
+}</pre>
+
+<!-- G. Résultats -->
+<h2>5. Résultats et vérifications</h2>
+<table>
+  <tr><th>Commande</th><th>Résultat</th></tr>
+  <tr><td><code>flutter analyze</code></td><td>No issues found!</td></tr>
+  <tr><td><code>dart format .</code></td><td>0 fichier modifié</td></tr>
+  <tr><td><code>flutter test</code> (service arrêté)</td><td>108 tests, tous passent</td></tr>
+  <tr><td><code>flutter build web</code></td><td>Built build\web</td></tr>
+</table>
+<table>
+  <tr><th>Fichier de test</th><th>Couverture</th></tr>
+  <tr><td><code>service_test.dart</code></td><td>D1 : MockClient, lecture, quatre familles d’échecs, POST/PUT/DELETE</td></tr>
+  <tr><td><code>modele_test.dart</code></td><td>modèle du TP 1, <code>tacheVersJson</code> et aller-retour</td></tr>
+  <tr><td><code>taches_vm_test.dart</code></td><td>D2 : suite des états, coche, création, suppression, 404 ; E1 (délais injectés : 0,5 s puis 1 s puis 2 s, 3 réessais au plus, pas de réessai sur 4xx, illisible ou écriture) ; E2 (affichage avant la réponse, retour arrière) ; E3</td></tr>
+  <tr><td><code>ecrans_test.dart</code></td><td>scénarios du TP 1 ; chargement, vide, erreur et « Réessayer » ; échecs de coche, création, suppression, modification ; réessai visible (E1) ; coche optimiste refusée (E2)</td></tr>
+</table>
+<table>
+  <tr><th>Scénario du service</th><th>Comportement observé</th></tr>
+  <tr><td>normal</td><td>six tâches ; création, coche, suppression confirmées par <code>GET /taches</code></td></tr>
+  <tr><td>lent</td><td>indicateur environ 3 s ; coches en attente avec la case désactivée</td></tr>
+  <tr><td>bloque</td><td>« délai dépassé » après 10 s par essai (avec E1 : réessais affichés)</td></tr>
+  <tr><td>erreur</td><td>« Nouvel essai 1/3… 3/3 », puis « Le service est en panne (erreur 500) » et « Réessayer » ; coche : SnackBar, case inchangée</td></tr>
+  <tr><td>invalide / inattendu</td><td>« réponse illisible » immédiatement, sans réessai</td></tr>
+  <tr><td>service arrêté</td><td>réessais, puis « Service injoignable » ; après relance du service, « Réessayer » affiche la liste</td></tr>
+  <tr><td><code>--vide</code></td><td>« Aucune tâche »</td></tr>
+</table>
+<p>Plateformes essayées : Chrome (Windows 10) uniquement. Android n’a pas été essayé, ni sur émulateur ni sur
+téléphone (encouragé par le sujet, mais pas exigé). La configuration de sécurité réseau de débogage pour
+<code>10.0.2.2</code> est en place, mais n’a pas été vérifiée sur un appareil.</p>
+
+<!-- H. Difficultés -->
+<h2>6. Difficultés et limites</h2>
+<ul>
+  <li><b>Port 8080 occupé</b> par le listener Oracle de notre machine : service lancé sur 8081, ce qui a servi de
+  vérification de <code>TACHES_URL</code> (A2).</li>
+  <li><b>Accents</b> : <code>http.Response('…')</code> encode en Latin-1 sans <code>charset</code> ; nos tests
+  construisent les réponses avec <code>Response.bytes(utf8.encode(…))</code>, et le service décode
+  <code>bodyBytes</code>. Avec curl sous Windows, il faut des fichiers UTF-8 et <code>--data-binary</code>.</li>
+  <li><b>Tests de widgets avec un indicateur de chargement</b> : <code>pumpAndSettle</code> ne se termine jamais
+  pendant qu’un <code>CircularProgressIndicator</code> tourne ; ces tests pompent les images à la main.</li>
+  <li><b>Material séparé</b> : depuis Flutter 3.47, nous importons <code>package:material_ui</code>.</li>
+  <li><b>Limites</b> : « Annuler » une suppression recrée la tâche avec un nouvel identifiant, en fin de liste
+  après un rechargement. Avec E1, une erreur définitive n’apparaît qu’après environ 3,5 s (40 s en scénario
+  <i>bloque</i>). L’application ne reçoit pas les changements faits par un autre client sans « Rafraîchir ».</li>
+</ul>
+
+<!-- I. IA -->
+<h2>7. Utilisation des outils d’IA générative</h2>
+<p>Nous avons utilisé <b>Claude</b> (Anthropic) uniquement comme <b>aide à la compréhension</b> des notions
+abordées dans ce TP, à la manière d’un tuteur : nous lui posions des questions sur les concepts que nous
+découvrions. Les notions sur lesquelles nous l’avons interrogé :</p>
+<ul>
+  <li>la programmation asynchrone en Dart (<code>Future</code>, <code>async</code>/<code>await</code>, gestion des
+  exceptions) ;</li>
+  <li>le fonctionnement d’un service REST (méthodes HTTP, codes de statut, sérialisation JSON) ;</li>
+  <li>la séparation vue / ViewModel / dépôt / service, le rôle de <code>ChangeNotifier</code> et de
+  <code>provider</code>, l’injection de dépendances ;</li>
+  <li>les classes scellées pour modéliser les états et les erreurs, le réessai avec délai exponentiel et la mise à
+  jour optimiste ;</li>
+  <li>l’écriture de tests avec des doublures (<code>MockClient</code>, faux dépôt).</li>
+</ul>
+
+<!-- J. Améliorations -->
+<h2>8. Améliorations possibles</h2>
+<ul>
+  <li><b>Annulation de suppression sans nouvel id</b> : retarder le DELETE de quelques secondes (suppression
+  différée, tâche masquée localement), et ne l’envoyer que si « Annuler » n’a pas été touché.</li>
+  <li><b>Cache hors ligne</b> : un second dépôt local (par exemple <code>shared_preferences</code> ou SQLite) derrière
+  la même interface <code>DepotTaches</code>, pour afficher la dernière liste connue pendant une panne.</li>
+  <li><b>Synchronisation</b> : rafraîchir au retour au premier plan (<code>AppLifecycleListener</code>) ou par
+  « tirer pour rafraîchir » (<code>RefreshIndicator</code>).</li>
+  <li><b>Réessai annulable</b> : un bouton « Annuler » pendant les réessais (E1), ou un délai avec gigue aléatoire
+  pour éviter que plusieurs clients réessaient en même temps.</li>
+</ul>
+
+<!-- K. Conclusion -->
+<h2>9. Conclusion</h2>
+<p>L’application lit et modifie ses tâches sur le service REST, n’affiche que ce qui est confirmé (ou, en mode
+optimiste, revient en arrière en cas d’échec), distingue quatre familles d’échecs avec un message chacune, et
+traite explicitement ses quatre états. La séparation vue / ViewModel / dépôt / service et l’injection à la racine
+ont rendu tout le comportement testable sans réseau : 108 tests, avec un <code>MockClient</code> et un faux dépôt.
+Le principal enseignement : les échecs sont un cas normal, à modéliser par des types plutôt qu’à rattraper au
+hasard.</p>
+
+<!-- L. Références -->
+<h2>10. Références</h2>
+<ul>
+  <li>Sujet du TP 2 et son annexe « Le service REST des tâches » ; CM 02 et ses exemples exécutables (biblio_rest).</li>
+  <li>Asynchronisme en Dart — https://dart.dev/libraries/async/async-await</li>
+  <li>Récupérer des données sur Internet — https://docs.flutter.dev/cookbook/networking/fetch-data</li>
+  <li>Envoyer, modifier, supprimer — https://docs.flutter.dev/cookbook/networking/send-data</li>
+  <li>JSON et sérialisation — https://docs.flutter.dev/data-and-backend/serialization/json</li>
+  <li>Paquet http et MockClient — https://pub.dev/packages/http</li>
+  <li>Architecture d’une application Flutter — https://docs.flutter.dev/app-architecture</li>
+  <li>Gestion d’état avec provider — https://docs.flutter.dev/data-and-backend/state-mgmt/simple</li>
+  <li>Tests avec doublures — https://docs.flutter.dev/cookbook/testing/unit/mocking</li>
+  <li>CORS (MDN) — https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/CORS</li>
+  <li>Émulateur Android, adresses réseau — https://developer.android.com/studio/run/emulator-networking-address</li>
+  <li>Android, configuration de sécurité réseau — https://developer.android.com/privacy-and-security/security-config</li>
+</ul>
+<p>Dépôt Git : https://github.com/aminetech26/tp_dev_mobile (branche <code>tp2</code>) — Vidéo :
+<a href="https://drive.google.com/file/d/130bSNXj6NBgDfaULVPhSwlz9gFQNH7y3/view?usp=sharing">https://drive.google.com/file/d/130bSNXj6NBgDfaULVPhSwlz9gFQNH7y3/view?usp=sharing</a></p>
+</body>
+</html>

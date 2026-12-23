@@ -2,6 +2,10 @@
 
 HAI912I · Développement mobile avancé, IoT et embarqué · 2026–2027
 
+## Vidéo de démonstration
+
+▶️ [Voir la vidéo](https://drive.google.com/file/d/130bSNXj6NBgDfaULVPhSwlz9gFQNH7y3/view?usp=sharing)
+
 ## Projet
 
 Gestionnaire de tâches en Flutter. Depuis le TP 2, les tâches ne vivent plus en mémoire : elles sont lues et modifiées
@@ -139,7 +143,13 @@ Ce que couvrent les tests :
 - Avec le réessai (E1), un service arrêté ou en panne n'affiche l'erreur qu'après environ 3,5 s (trois réessais) ; en
   scénario « bloque », chaque essai attend son délai de 10 s.
 
+## Utilisation de l'IA
+
+Nous avons utilisé **Claude** (Anthropic) uniquement comme aide pour **comprendre les notions** abordées dans ce TP
+(programmation asynchrone en Dart, services REST et JSON, architecture vue / ViewModel / dépôt / service, `provider`,
+classes scellées, réessai et mise à jour optimiste, tests avec doublures).
+
 ## Liens
 
 - Dépôt Git : `https://github.com/aminetech26/tp_dev_mobile.git` (branche `tp2`)
-- Vidéo : *(à compléter)*
+- Vidéo : [voir la vidéo](https://drive.google.com/file/d/130bSNXj6NBgDfaULVPhSwlz9gFQNH7y3/view?usp=sharing)
